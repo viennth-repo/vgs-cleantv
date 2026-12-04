@@ -1993,10 +1993,19 @@ private fun ManModeTre(vm: PhienLamViec) = Cuon {
     ThePinKhoa(vm)
     The(t("Lọc app và bài toán", "App filter and quiz"), Icons.Rounded.ChildCare) {
         Hang(t("Bật mode trẻ em", "Turn on kids mode"), t("Tắt thì Home hiện lại mọi app, giữ phút và danh sách", "Off: Home shows every app again; minutes and the list are kept"), vm.treBat) { vm.treBat = it }
-        Text(t("Mức toán", "Quiz level"), fontSize = 14.sp)
+        Text(t("Phạm vi số", "Number range"), fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(10, 20, 100).forEach { m -> ChonChip("$m", vm.treMuc == m) { vm.treMuc = m } }
+            listOf(10, 20, 30, 40, 50, 100).forEach { m -> ChonChip("$m", vm.treMuc == m) { vm.treMuc = m } }
         }
+        OutlinedTextField(vm.treMuc.toString(), { raw ->
+            val d = raw.filter(Char::isDigit).take(3)
+            if (d.isNotEmpty()) vm.treMuc = d.toInt().coerceAtMost(100)
+        }, label = { Text(t("Số lớn nhất (10–100)", "Largest number (10–100)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+        Phu(t("Cộng và trừ không vượt số này. 20 vẫn có bài qua 10, 100 vẫn có bài nhớ.",
+            "Addition and subtraction stay within this number. 20 still crosses 10, 100 still carries."))
+        Hang(t("Giữ bài sai", "Keep missed problems"), t("Bật thì bài sai ở lại. Làm đúng hết các bài đang chờ mới xem YouTube tiếp. Tắt thì sai là đổi bài, đúng một bài là xem tiếp.",
+            "On: a wrong problem stays. YouTube resumes only after every waiting problem is right. Off: a wrong answer is replaced, and one right answer resumes YouTube."), vm.treGiu) { vm.treGiu = it }
         OutlinedTextField(vm.trePhut.toString(), { raw ->
             val d = raw.filter(Char::isDigit).take(3)
             if (d.isNotEmpty()) vm.trePhut = d.toInt()

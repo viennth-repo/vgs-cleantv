@@ -781,6 +781,7 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
     var treBat by mutableStateOf(false)
     var trePhut by mutableStateOf(30)
     var treMuc by mutableStateOf(10)
+    var treGiu by mutableStateOf(false)
     val treApp = mutableStateListOf<String>()
     var treMode by mutableStateOf("tre")
     /** App có biểu tượng đang cài — cùng nguồn màn chọn gói (`coBieuTuong` ∩ `caiDat`). */
@@ -817,7 +818,8 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
             treBat = j.optBoolean("treBat")
             trePhut = j.optInt("phutToan", 30)
             val muc = j.optInt("mucToan", 10)
-            treMuc = if (muc == 20 || muc == 100) muc else 10
+            treMuc = muc.coerceIn(10, 100)
+            treGiu = j.optBoolean("giuBaiSai")
             treMode = if (j.optString("treMode") == "phuHuynh") "phuHuynh" else "tre"
             val apps = j.optJSONArray("appChoPhep")
             if (apps != null) for (i in 0 until apps.length()) {
@@ -825,7 +827,7 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
                 if (p.isNotBlank()) treApp += p
             }
         } else {
-            treBat = false; trePhut = 30; treMuc = 10; treMode = "tre"
+            treBat = false; trePhut = 30; treMuc = 10; treGiu = false; treMode = "tre"
         }
         // Khung rỗng thì để khoá theo giờ tắt. Mode trẻ em không dùng khung này.
         val coIcon = trangThai?.let { tt -> tt.coBieuTuong.intersect(tt.caiDat) } ?: emptySet()
@@ -866,7 +868,8 @@ class PhienLamViec(app: Application) : AndroidViewModel(app) {
         for (p in youtubeTre) if (p in coIcon && p !in app) app += p
         val tre = JSONObject()
             .put("phutToan", trePhut)
-            .put("mucToan", treMuc)
+            .put("mucToan", treMuc.coerceIn(10, 100))
+            .put("giuBaiSai", treGiu)
             .put("appChoPhep", JSONArray(app))
         if (!daBat && treBat) tre.put("lenh", "bat")
         else if (daBat && !treBat) tre.put("lenh", "tat")

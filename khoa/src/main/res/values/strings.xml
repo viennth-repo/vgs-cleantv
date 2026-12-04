@@ -12,7 +12,9 @@
     <string name="ph_bat">Bật</string>
     <string name="ph_tat">Tắt</string>
     <string name="ph_ve_tre">Về mode trẻ em</string>
-    <string name="ph_muc">Mức toán</string>
+    <string name="ph_muc">Phạm vi số</string>
+    <string name="ph_giu_bat">Bài sai được giữ. Phải làm đúng hết mới xem tiếp.</string>
+    <string name="ph_giu_tat">Bài sai được đổi. Đúng một bài là xem tiếp.</string>
     <string name="ph_phut">%1$d phút</string>
     <string name="ph_app">Ứng dụng cho phép</string>
     <string name="ph_yt">YouTube luôn được chọn.</string>

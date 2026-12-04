@@ -13,10 +13,10 @@ class LuatTreTest {
         assertTrue(b.a in 0..max); assertTrue(b.b in 0..max); assertTrue(b.dung in 0..max)
         assertEquals(if (b.op == '+') b.a + b.b else b.a - b.b, b.dung)
         assertTrue(b.dung >= 0)
-        assertEquals(2, b.sai.toSet().size)
+        assertEquals(3, b.sai.toSet().size)
         assertFalse(b.dung in b.sai)
         b.sai.forEach { assertTrue(it in 0..max) }
-        assertEquals(3, b.dapAn(1L).toSet().size)
+        assertEquals(4, b.dapAn(1L).toSet().size)
         assertTrue(b.dung in b.dapAn(1L))
     }
 
@@ -47,6 +47,41 @@ class LuatTreTest {
         assertTrue(LuatTre.coNho(nho))
         assertTrue((0..63).any { LuatTre.coNho(LuatTre.sinh(100, it.toLong(), null)) })
         repeat(20) { s -> trongMuc(LuatTre.sinh(100, s.toLong(), null), 100) }
+    }
+
+    @Test fun muc40_trongPhamVi_bonDapAn() {
+        repeat(20) { s -> trongMuc(LuatTre.sinh(40, s.toLong(), null), 40) }
+        assertEquals(40, LuatTre.doc("""{"mucToan":40,"giuBaiSai":true}""").mucToan)
+        assertTrue(LuatTre.doc("""{"mucToan":40,"giuBaiSai":true}""").giuBaiSai)
+        assertEquals(10, LuatTre.doc("""{"mucToan":4}""").mucToan)
+        assertEquals(100, LuatTre.doc("""{"mucToan":150}""").mucToan)
+        assertFalse(LuatTre.doc("""{"mucToan":40}""").giuBaiSai)
+    }
+
+    @Test fun giuBaiSai_phaiDungHetQueue() {
+        val a = LuatTre.sinh(10, 1L, null)
+        val b = LuatTre.sinh(10, 2L, a)
+        val c = LuatTre.sinh(10, 3L, b)
+        var p = LuatTre.moPhien(a)
+        p = LuatTre.traLoi(p, false, b, true)!!
+        assertEquals(2, p.bai.size)
+        assertEquals(b, p.hien())
+        p = LuatTre.traLoi(p, false, c, true)!!
+        assertEquals(3, p.bai.size)
+        p = LuatTre.traLoi(p, true, c, true)!!
+        assertEquals(2, p.bai.size)
+        p = LuatTre.traLoi(p, true, p.hien(), true)!!
+        assertEquals(1, p.bai.size)
+        assertEquals(null, LuatTre.traLoi(p, true, p.hien(), true))
+    }
+
+    @Test fun khongGiu_saiThiDoiBai_dungLaXong() {
+        val a = LuatTre.sinh(10, 1L, null)
+        val b = LuatTre.sinh(10, 2L, a)
+        val sauSai = LuatTre.traLoi(LuatTre.moPhien(a), false, b, false)!!
+        assertEquals(1, sauSai.bai.size)
+        assertEquals(b, sauSai.hien())
+        assertEquals(null, LuatTre.traLoi(sauSai, true, b, false))
     }
 
     @Test fun chonSai_raPhepKhac() {

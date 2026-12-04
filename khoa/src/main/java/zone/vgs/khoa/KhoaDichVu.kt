@@ -53,12 +53,14 @@ class KhoaDichVu : AccessibilityService() {
     private var focus: AudioFocusRequest? = null
     private var mat: String? = null
     private var bai: LuatTre.Bai? = null
+    private var phien: LuatTre.Phien? = null
     private var lopBai: View? = null
     private var moc = SystemClock.elapsedRealtime()
     private var chonBai = 0
     private var mucBai = 10
     private var hangDap: LinearLayout? = null
     private var tvPhep: TextView? = null
+    private var tvCon: TextView? = null
     private val nhanDap = mutableListOf<TextView>()
     private var dapHien = listOf<Int>()
     private val vi get() = Locale.getDefault().language == "vi"
@@ -268,14 +270,19 @@ class KhoaDichVu : AccessibilityService() {
         mucBai = muc
         chonBai = 0
         val moi = LuatTre.sinh(muc, System.nanoTime(), bai)
+        phien = LuatTre.moPhien(moi)
         bai = moi
         val cot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        val phep = chu("${moi.a} ${moi.op} ${moi.b}", 48f, dam = true).apply { setPadding(0, dp(8), 0, dp(18)) }
+        val phep = chu("${moi.a} ${moi.op} ${moi.b}", 48f, dam = true).apply { setPadding(0, dp(8), 0, dp(8)) }
         tvPhep = phep
         cot.addView(phep)
+        val con = chu("", 16f, Color.parseColor("#C9C3FF")).apply { setPadding(0, 0, 0, dp(12)) }
+        tvCon = con
+        cot.addView(con)
         val hang = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         hangDap = hang
         ganDap(hang, moi)
+        veCon()
         cot.addView(hang)
         val nen = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#FF0A0718"))
@@ -298,8 +305,8 @@ class KhoaDichVu : AccessibilityService() {
         val ds = b.dapAn(System.nanoTime())
         dapHien = ds
         ds.forEach { so ->
-            val o = chu(so.toString(), 32f, dam = true).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(132), dp(68)).apply { setMargins(dp(8), 0, dp(8), 0) }
+            val o = chu(so.toString(), 28f, dam = true).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(104), dp(64)).apply { setMargins(dp(6), 0, dp(6), 0) }
             }
             nhanDap += o
             hang.addView(o)
@@ -319,21 +326,38 @@ class KhoaDichVu : AccessibilityService() {
         lopBai = null
         hangDap = null
         tvPhep = null
+        tvCon = null
         nhanDap.clear()
         dapHien = emptyList()
+        phien = null
+        bai = null
         if (phat) {
             kho.dongHo = LuatTre.dungBai(kho.dongHo)
             phatLai()
         }
     }
 
-    private fun saiBai() {
+    private fun veCon() {
+        val n = phien?.bai?.size ?: 0
+        tvCon?.text = if (n > 1) t("Còn $n bài.", "$n problems left.") else ""
+    }
+
+    private fun veBai(p: LuatTre.Phien) {
         val hang = hangDap ?: return
-        val moi = LuatTre.sinh(mucBai, System.nanoTime(), bai)
-        bai = moi
+        val h = p.hien()
+        bai = h
         chonBai = 0
-        tvPhep?.text = "${moi.a} ${moi.op} ${moi.b}"
-        ganDap(hang, moi)
+        tvPhep?.text = "${h.a} ${h.op} ${h.b}"
+        ganDap(hang, h)
+        veCon()
+    }
+
+    private fun saiBai() {
+        val p = phien ?: return
+        val moi = LuatTre.sinh(mucBai, System.nanoTime(), p.hien())
+        val sau = LuatTre.traLoi(p, false, moi, kho.cheDo().giuBaiSai) ?: return
+        phien = sau
+        veBai(sau)
     }
 
     // ---------- Phím remote ----------
@@ -354,15 +378,23 @@ class KhoaDichVu : AccessibilityService() {
         if (lop != null || lopBai == null) return
         when (k) {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (chonBai > 0) { chonBai--; veChonBai() }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (chonBai < 2) { chonBai++; veChonBai() }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (chonBai < dapHien.lastIndex) { chonBai++; veChonBai() }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> chonDap()
         }
     }
 
     private fun chonDap() {
-        val dung = bai?.dung ?: return
+        val p = phien ?: return
         val chon = dapHien.getOrNull(chonBai) ?: return
-        if (chon == dung) dongBai(true) else saiBai()
+        if (chon != p.hien().dung) {
+            saiBai()
+            return
+        }
+        val sau = LuatTre.traLoi(p, true, p.hien(), kho.cheDo().giuBaiSai)
+        if (sau == null) dongBai(true) else {
+            phien = sau
+            veBai(sau)
+        }
     }
 
     private fun xuLy(k: Int) {

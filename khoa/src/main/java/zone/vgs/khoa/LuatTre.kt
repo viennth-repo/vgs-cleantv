@@ -8,7 +8,9 @@ import java.util.Random
 object LuatTre {
     val YOUTUBE = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
     const val HANH_DOI = "zone.vgs.cleantv.TRE_DOI"
-    private val KHOA_TRE = listOf("treBat", "treMode", "appChoPhep", "phutToan", "mucToan")
+    private val KHOA_TRE = listOf("treBat", "treMode", "appChoPhep", "phutToan", "mucToan", "giuBaiSai")
+    const val MUC_MIN = 10
+    const val MUC_MAX = 100
 
     data class CheDo(
         val treBat: Boolean,
@@ -17,12 +19,13 @@ object LuatTre {
         val app: List<String>,
         val phutToan: Int,
         val mucToan: Int,
+        val giuBaiSai: Boolean,
     )
 
     data class Bai(val a: Int, val op: Char, val b: Int, val dung: Int, val sai: List<Int>) {
-        /** Xáo ba đáp án theo seed để UI hiện thứ tự ổn định. */
+        /** Xáo bốn đáp án theo seed để UI hiện thứ tự ổn định. */
         fun dapAn(seed: Long): List<Int> {
-            val ds = mutableListOf(dung, sai[0], sai[1])
+            val ds = mutableListOf(dung, sai[0], sai[1], sai[2])
             val r = Random(seed)
             for (i in ds.lastIndex downTo 1) {
                 val j = r.nextInt(i + 1)
@@ -32,21 +35,26 @@ object LuatTre {
         }
     }
 
+    /** Các bài còn phải làm đúng. `dang` là bài đang hiện. */
+    data class Phien(val bai: List<Bai>, val dang: Int) {
+        fun hien(): Bai = bai[dang]
+    }
+
     data class DongHo(val giay: Long, val dangChoBai: Boolean)
 
     /** Mode tắt, YouTube mặc định, 30 phút, mức 10. */
-    fun macDinh() = CheDo(false, "tre", false, YOUTUBE, 30, 10)
+    fun macDinh() = CheDo(false, "tre", false, YOUTUBE, 30, 10, false)
 
     /** JSON hỏng hoặc thiếu thì tính năng tắt. `coPin` luôn false; caller gán từ PIN đã lưu. */
     fun doc(s: String?): CheDo {
         val o = runCatching { JSONObject(s ?: return macDinh()) }.getOrNull() ?: return macDinh()
-        val mucRaw = o.optInt("mucToan", 10)
-        val muc = if (mucRaw == 20 || mucRaw == 100) mucRaw else 10
+        val muc = o.optInt("mucToan", 10).coerceIn(MUC_MIN, MUC_MAX)
         val phut = o.optInt("phutToan", 30).coerceIn(5, 120)
+        val giu = o.optBoolean("giuBaiSai", false)
         val mode = if (o.optString("treMode") == "phuHuynh") "phuHuynh" else "tre"
         val arr = o.optJSONArray("appChoPhep")
         val app = if (arr == null) YOUTUBE else (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
-        return CheDo(o.optBoolean("treBat"), mode, false, app, phut, muc)
+        return CheDo(o.optBoolean("treBat"), mode, false, app, phut, muc, giu)
     }
 
     /** Package YouTube đang cài mà vắng trong danh sách thì thêm lại. */
@@ -74,6 +82,7 @@ object LuatTre {
     fun ghiTre(cu: String?, c: CheDo): String {
         val o = runCatching { JSONObject(cu ?: "{}") }.getOrElse { JSONObject() }
         o.put("treBat", c.treBat).put("treMode", c.treMode).put("phutToan", c.phutToan).put("mucToan", c.mucToan)
+            .put("giuBaiSai", c.giuBaiSai)
         o.put("appChoPhep", JSONArray(c.app))
         return o.toString()
     }
@@ -109,15 +118,38 @@ object LuatTre {
     /** Đánh dấu đang chờ trẻ làm bài; đồng hồ ngừng tăng. */
     fun moBai(d: DongHo) = d.copy(dangChoBai = true)
 
-    /** Làm xong bài: về 0 giây, không còn chờ. */
+    /** Làm xong hết bài: về 0 giây, không còn chờ. */
     fun dungBai(d: DongHo) = DongHo(0, false)
+
+    /** Bắt đầu một lượt với một bài. */
+    fun moPhien(b: Bai) = Phien(listOf(b), 0)
+
+    /**
+     * Đúng thì bỏ bài đang hiện. Hết bài thì null, cho xem tiếp.
+     * Sai và `giu` tắt thì thay bằng [moi]. Sai và `giu` bật thì giữ bài sai, thêm [moi], nhảy tới bài mới.
+     */
+    fun traLoi(p: Phien, dung: Boolean, moi: Bai, giu: Boolean): Phien? {
+        if (dung) {
+            val con = p.bai.filterIndexed { i, _ -> i != p.dang }
+            if (con.isEmpty()) return null
+            return Phien(con, p.dang.coerceAtMost(con.lastIndex))
+        }
+        if (!giu) {
+            val ds = p.bai.toMutableList()
+            ds[p.dang] = moi
+            return Phien(ds, p.dang)
+        }
+        return Phien(p.bai + moi, p.bai.size)
+    }
 
     /** Sinh bài trong mức; tránh trùng phép với bài trước nếu có. */
     fun sinh(muc: Int, seed: Long, truoc: Bai?): Bai {
         val r = Random(seed)
         r.nextInt()
+        val tran = muc.coerceIn(MUC_MIN, MUC_MAX)
         repeat(12) {
-            val b = sinhLoai(muc, if (r.nextBoolean()) "thuong" else if (muc == 100) "nho" else "qua10", seed + it)
+            val loai = if (r.nextBoolean()) "thuong" else if (tran == 100) "nho" else if (tran == 20) "qua10" else "thuong"
+            val b = sinhLoai(tran, loai, seed + it)
             if (truoc == null || b.a != truoc.a || b.b != truoc.b || b.op != truoc.op) return b
         }
         return sinhLoai(muc, "thuong", seed + 99)
@@ -126,14 +158,13 @@ object LuatTre {
     /** `loai` là `thuong`, `qua10` (mức 20) hoặc `nho` (mức 100). */
     fun sinhLoai(muc: Int, loai: String, seed: Long): Bai {
         val r = Random(seed)
+        val tran = muc.coerceIn(MUC_MIN, MUC_MAX)
         val b = when {
-            muc == 100 && loai == "nho" -> baiNho(r)
-            muc == 20 && loai == "qua10" -> baiQua10(r)
-            muc == 100 -> baiTrong(r, 100)
-            muc == 20 -> baiTrong(r, 20)
-            else -> baiTrong(r, 10)
+            tran == 100 && loai == "nho" -> baiNho(r)
+            tran == 20 && loai == "qua10" -> baiQua10(r)
+            else -> baiTrong(r, tran)
         }
-        return b.copy(sai = saiGan(b.dung, if (muc == 100) 100 else if (muc == 20) 20 else 10, r))
+        return b.copy(sai = saiGan(b.dung, tran, r))
     }
 
     /** Cộng hai số ≤ 9 ra ≥ 10, hoặc trừ mượn hàng đơn vị khi số bị trừ > 10. */
@@ -205,16 +236,16 @@ object LuatTre {
 
     private fun saiGan(dung: Int, max: Int, r: Random): List<Int> {
         val pool = mutableListOf<Int>()
-        for (v in listOf(dung - 1, dung + 1, dung - 2, dung + 2, dung - 10, dung + 10)) {
+        for (v in listOf(dung - 1, dung + 1, dung - 2, dung + 2, dung - 10, dung + 10, dung - 3, dung + 3)) {
             if (v in 0..max && v != dung && v !in pool) pool += v
         }
         var i = 0
-        while (pool.size < 2 && i <= max) {
+        while (pool.size < 3 && i <= max) {
             if (i != dung && i !in pool) pool += i
             i++
         }
-        val first = pool.removeAt(r.nextInt(pool.size))
-        val second = pool[r.nextInt(pool.size)]
-        return listOf(first, second)
+        val ra = mutableListOf<Int>()
+        repeat(3) { ra += pool.removeAt(r.nextInt(pool.size)) }
+        return ra
     }
 }

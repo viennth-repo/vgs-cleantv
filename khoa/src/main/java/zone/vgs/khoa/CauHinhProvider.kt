@@ -65,10 +65,8 @@ class CauHinhProvider : ContentProvider() {
                 val moi = runCatching { JSONObject(arg ?: "") }.getOrNull() ?: return kq.apply { putString("loi", "cau hinh sai") }
                 var c = kho.cheDo()
                 if (moi.has("phutToan")) c = c.copy(phutToan = moi.getInt("phutToan").coerceIn(5, 120))
-                if (moi.has("mucToan")) {
-                    val m = moi.getInt("mucToan")
-                    c = c.copy(mucToan = if (m == 20 || m == 100) m else 10)
-                }
+                if (moi.has("mucToan")) c = c.copy(mucToan = moi.getInt("mucToan").coerceIn(LuatTre.MUC_MIN, LuatTre.MUC_MAX))
+                if (moi.has("giuBaiSai")) c = c.copy(giuBaiSai = moi.optBoolean("giuBaiSai"))
                 if (moi.has("appChoPhep")) {
                     val a = moi.getJSONArray("appChoPhep")
                     c = c.copy(app = (0 until a.length()).map { a.getString(it) })

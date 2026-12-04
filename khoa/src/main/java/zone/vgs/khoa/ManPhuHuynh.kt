@@ -51,6 +51,8 @@ class ManPhuHuynh : Activity() {
     private var pin = ""
     private var phut = 30
     private var muc = 10
+    private var giu = false
+    private var nutGiu: android.widget.TextView? = null
 
     private val demChan = object : Runnable {
         override fun run() {
@@ -288,6 +290,7 @@ class ManPhuHuynh : Activity() {
         c = kho.cheDo()
         phut = c.phutToan
         muc = c.mucToan
+        giu = c.giuBaiSai
         val ds = lietKe()
         goiApp.clear()
         goiApp.addAll(ds.map { it.goi })
@@ -311,7 +314,7 @@ class ManPhuHuynh : Activity() {
         })
         val hangMuc = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         chip.clear()
-        listOf(10, 20, 100).forEach { m ->
+        listOf(10, 20, 30, 40, 50, 100).forEach { m ->
             val o = nut(m.toString()) { datMuc(m) }
             chip[m] = o
             hangMuc.addView(o, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -325,6 +328,9 @@ class ManPhuHuynh : Activity() {
             if (i < dsChip.lastIndex) o.nextFocusRightId = dsChip[i + 1].id
         }
         cot.addView(hangMuc, day())
+        val giuNut = nut("") { datGiu() }
+        nutGiu = giuNut
+        cot.addView(giuNut, day())
         val tru = nut("−") { doiPhut(-5) }
         val cong = nut("+") { doiPhut(5) }
         tru.nextFocusRightId = cong.id
@@ -365,11 +371,13 @@ class ManPhuHuynh : Activity() {
         ve.nextFocusDownId = xuongMuc
         dsChip.forEach {
             it.nextFocusUpId = ve.id
-            it.nextFocusDownId = tru.id
+            it.nextFocusDownId = giuNut.id
         }
+        giuNut.nextFocusUpId = xuongMuc
+        giuNut.nextFocusDownId = tru.id
         val dauDuoi = hangApp.firstOrNull()?.id ?: luu.id
-        tru.nextFocusUpId = xuongMuc
-        cong.nextFocusUpId = xuongMuc
+        tru.nextFocusUpId = giuNut.id
+        cong.nextFocusUpId = giuNut.id
         tru.nextFocusDownId = dauDuoi
         cong.nextFocusDownId = dauDuoi
         if (hangApp.isEmpty()) luu.nextFocusUpId = tru.id
@@ -380,6 +388,7 @@ class ManPhuHuynh : Activity() {
         }
         vePhut()
         veMuc()
+        veGiu()
         veApp()
         veTrangThai()
         gan(cot, bat)
@@ -408,7 +417,7 @@ class ManPhuHuynh : Activity() {
         bao(s(R.string.ph_da_luu, "Saved."), false)
     }
 
-    private fun banNhap() = c.copy(phutToan = phut, mucToan = muc, app = dsApp())
+    private fun banNhap() = c.copy(phutToan = phut, mucToan = muc, giuBaiSai = giu, app = dsApp())
 
     /** Ghi mode, phút, mức và app. Đổi phút hoặc mức không tự đóng bài đang hiện. */
     private fun apDung(moi: LuatTre.CheDo) {
@@ -417,11 +426,13 @@ class ManPhuHuynh : Activity() {
         c = kho.cheDo()
         phut = c.phutToan
         muc = c.mucToan
+        giu = c.giuBaiSai
         chon.clear()
         chon.addAll(c.app)
         for (g in goiApp) if (g in LuatTre.YOUTUBE) chon.add(g)
         vePhut()
         veMuc()
+        veGiu()
         veApp()
         veTrangThai()
         KhoaDichVu.dangChay?.capNhatSau()
@@ -431,8 +442,13 @@ class ManPhuHuynh : Activity() {
     private fun dsApp(): List<String> = goiApp.filter { it in chon || it in LuatTre.YOUTUBE }
 
     private fun datMuc(m: Int) {
-        muc = m
+        muc = m.coerceIn(LuatTre.MUC_MIN, LuatTre.MUC_MAX)
         veMuc()
+    }
+
+    private fun datGiu() {
+        giu = !giu
+        veGiu()
     }
 
     private fun doiPhut(buoc: Int) {
@@ -455,6 +471,11 @@ class ManPhuHuynh : Activity() {
 
     private fun veMuc() {
         chip.forEach { (m, o) -> o.background = nen(o.hasFocus(), m == muc) }
+    }
+
+    private fun veGiu() {
+        nutGiu?.text = if (giu) s(R.string.ph_giu_bat, "Missed problems stay until all are right")
+            else s(R.string.ph_giu_tat, "A wrong answer is replaced")
     }
 
     private fun veApp() {
